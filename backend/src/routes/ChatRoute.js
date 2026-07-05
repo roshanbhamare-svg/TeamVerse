@@ -2,7 +2,8 @@ import { Router } from "express";
 import {
     getConversations,
     getMessageHistory,
-    sendMessage
+    sendMessage,
+    sendGroupMessage
 } from "../controllers/ChatController.js";
 import { verifyJWT } from "../middlewares/verifyJWT.js";
 
@@ -16,7 +17,8 @@ router.route("/conversations")
     .get(getConversations);
 
 router.route("/conversations/:conversationId/messages")
-    .get(getMessageHistory);
+    .get(getMessageHistory)
+    .post(sendGroupMessage);
 
 // Direct message sending route
 router.route("/messages")

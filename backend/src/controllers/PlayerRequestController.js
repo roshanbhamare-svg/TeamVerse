@@ -255,12 +255,22 @@ const rejectPlayerRequest = async (req, res) => {
     }
 };
 
-// Get Received Play Requests
+// Get Received Play Requests — scoped to the active game context
 const getReceivedRequests = async (req, res) => {
     try {
         const { status } = req.query;
 
-        const query = { receiver: req.user._id };
+        // Resolve all GameProfile IDs belonging to the active game for the current user's context
+        // A request is "in context" when its referenced gameProfile belongs to req.gameName
+        const gameProfilesInContext = await GameProfile.find({
+            gameName: { $regex: new RegExp("^" + req.gameName + "$", "i") }
+        }).select("_id");
+        const contextProfileIds = gameProfilesInContext.map(gp => gp._id);
+
+        const query = {
+            receiver: req.user._id,
+            gameProfile: { $in: contextProfileIds }
+        };
 
         // Optional status filter
         if (status) {
@@ -287,12 +297,21 @@ const getReceivedRequests = async (req, res) => {
     }
 };
 
-// Get Sent Play Requests
+// Get Sent Play Requests — scoped to the active game context
 const getSentRequests = async (req, res) => {
     try {
         const { status } = req.query;
 
-        const query = { sender: req.user._id };
+        // Resolve all GameProfile IDs belonging to the active game for context scoping
+        const gameProfilesInContext = await GameProfile.find({
+            gameName: { $regex: new RegExp("^" + req.gameName + "$", "i") }
+        }).select("_id");
+        const contextProfileIds = gameProfilesInContext.map(gp => gp._id);
+
+        const query = {
+            sender: req.user._id,
+            gameProfile: { $in: contextProfileIds }
+        };
 
         // Optional status filter
         if (status) {

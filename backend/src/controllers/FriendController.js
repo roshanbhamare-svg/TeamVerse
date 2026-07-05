@@ -5,7 +5,7 @@ import { GameProfile } from "../models/Gameprofile.models.js";
 import { ApiError } from "../utils/APIerror.js";
 import { ApiResponse } from "../utils/APIresponse.js";
 
-// Fetch the logged-in user's friends list
+// Fetch the logged-in user's friends list — scoped to the active game context
 const getFriendsList = async (req, res) => {
     try {
         const userId = req.user._id;
@@ -28,13 +28,14 @@ const getFriendsList = async (req, res) => {
             return f.user1._id.toString() === userId.toString() ? f.user2._id : f.user1._id;
         });
 
-        // Efficiently fetch public game profiles for all friends in one query
+        // Fetch game profiles for the active game only (scope to req.gameName)
         const games = await GameProfile.find({
             user: { $in: friendIds },
+            gameName: { $regex: new RegExp("^" + req.gameName + "$", "i") },
             visibility: "Public"
         });
 
-        // Group games by user ID
+        // Group games by user ID; friends without a profile for this game are excluded
         const gamesByUser = {};
         games.forEach(g => {
             const friendIdStr = g.user.toString();
@@ -44,20 +45,25 @@ const getFriendsList = async (req, res) => {
             gamesByUser[friendIdStr].push(g);
         });
 
-        // Construct friends list response objects
-        const friendsList = friendships.map(f => {
+        // Build friends list — only include friends who have a game profile for this game
+        const friendsList = friendships.reduce((acc, f) => {
             const isUser1Me = f.user1._id.toString() === userId.toString();
             const friendUser = isUser1Me ? f.user2 : f.user1;
-            const friendObj = friendUser.toObject ? friendUser.toObject() : friendUser;
+            const friendIdStr = friendUser._id.toString();
 
-            return {
+            // Skip friends not playing this game
+            if (!gamesByUser[friendIdStr]) return acc;
+
+            const friendObj = friendUser.toObject ? friendUser.toObject() : friendUser;
+            acc.push({
                 friendshipId: f._id,
                 ...friendObj,
-                games: gamesByUser[friendUser._id.toString()] || [],
-                isOnline: false, // Default placeholder for online/offline status
+                games: gamesByUser[friendIdStr],
+                isOnline: false,
                 friendsSince: f.createdAt
-            };
-        });
+            });
+            return acc;
+        }, []);
 
         return res.status(200).json(
             new ApiResponse(

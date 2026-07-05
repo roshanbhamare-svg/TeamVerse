@@ -1,26 +1,34 @@
 import mongoose from "mongoose";
 import { Team } from "../models/Team.models.js";
 import { TeamRequest } from "../models/TeamRequest.models.js";
+import { Conversation } from "../models/Conversation.models.js";
 import { ApiError } from "../utils/APIerror.js";
 import { ApiResponse } from "../utils/APIresponse.js";
 
-// Create Team
+// Create Team — game is automatically set from the active game context
 const createTeam = async (req, res) => {
     try {
         const {
             name,
             description,
-            game,
             region,
             languages,
             teamType,
             maxMembers,
-            visibility
+            visibility,
+            tournamentName,
+            requiredRoles,
+            minimumRank,
+            recruitmentStatus,
+            assignedRole
         } = req.body;
 
-        if (!name || !game) {
+        // game is derived from the active game context, not the request body
+        const game = req.gameName;
+
+        if (!name) {
             return res.status(400).json(
-                new ApiError(400, "Team name and game are required")
+                new ApiError(400, "Team name is required")
             );
         }
 
@@ -38,25 +46,37 @@ const createTeam = async (req, res) => {
         const team = await Team.create({
             name: name.trim(),
             description: description ? description.trim() : "",
-            game: game.trim(),
+            game,
             region: region ? region.trim() : "",
             languages: Array.isArray(languages) ? languages : [],
             teamType: teamType || "Casual",
             maxMembers: maxMembers !== undefined ? Number(maxMembers) : 5,
             visibility: visibility || "Public",
+            tournamentName: tournamentName ? tournamentName.trim() : "",
+            requiredRoles: Array.isArray(requiredRoles) ? requiredRoles.map(r => r.trim()) : [],
+            minimumRank: minimumRank ? minimumRank.trim() : "",
+            recruitmentStatus: recruitmentStatus || "Open",
             leader: req.user._id,
             members: [
                 {
                     user: req.user._id,
-                    role: "Leader"
+                    role: "Leader",
+                    assignedRole: assignedRole ? assignedRole.trim() : ""
                 }
             ]
+        });
+
+        // Automatically create a group chat conversation for the team
+        const conversation = await Conversation.create({
+            participants: [req.user._id],
+            chatType: "group",
+            team: team._id
         });
 
         return res.status(201).json(
             new ApiResponse(
                 201,
-                team,
+                { team, conversationId: conversation._id },
                 "Team Created Successfully"
             )
         );
@@ -103,26 +123,29 @@ const getTeamDetails = async (req, res) => {
     }
 };
 
-// Discover Teams (All Public Teams with filters, search, pagination, and sorting)
+// Discover Teams — scoped to the active game context (All Public Teams with filters, search, pagination, sorting)
 const getAllTeams = async (req, res) => {
     try {
         const {
-            game,
             region,
             teamType,
             search,
+            tournamentName,
+            preferredRole,
+            language,
+            rankRequirement,
+            recruitmentStatus,
             page = 1,
             limit = 10,
             sortBy = "createdAt",
             sortType = "desc"
         } = req.query;
 
-        // Base query: Only show public teams
-        const query = { visibility: "Public" };
-
-        if (game && game.trim() !== "") {
-            query.game = { $regex: game.trim(), $options: "i" };
-        }
+        // Base query: Only show public teams for the active game context
+        const query = {
+            visibility: "Public",
+            game: { $regex: new RegExp("^" + req.gameName + "$", "i") }
+        };
 
         if (region && region.trim() !== "") {
             query.region = { $regex: region.trim(), $options: "i" };
@@ -132,10 +155,32 @@ const getAllTeams = async (req, res) => {
             query.teamType = teamType;
         }
 
+        if (tournamentName && tournamentName.trim() !== "") {
+            query.tournamentName = { $regex: tournamentName.trim(), $options: "i" };
+        }
+
+        if (preferredRole && preferredRole.trim() !== "") {
+            query.requiredRoles = { $regex: new RegExp("^" + preferredRole.trim() + "$", "i") };
+            query["members.assignedRole"] = { $ne: preferredRole.trim() };
+        }
+
+        if (language && language.trim() !== "") {
+            query.languages = { $regex: new RegExp("^" + language.trim() + "$", "i") };
+        }
+
+        if (rankRequirement && rankRequirement.trim() !== "") {
+            query.minimumRank = { $regex: new RegExp("^" + rankRequirement.trim() + "$", "i") };
+        }
+
+        if (recruitmentStatus && recruitmentStatus.trim() !== "") {
+            query.recruitmentStatus = recruitmentStatus;
+        }
+
         if (search && search.trim() !== "") {
             query.$or = [
                 { name: { $regex: search.trim(), $options: "i" } },
-                { description: { $regex: search.trim(), $options: "i" } }
+                { description: { $regex: search.trim(), $options: "i" } },
+                { tournamentName: { $regex: search.trim(), $options: "i" } }
             ];
         }
 
@@ -191,7 +236,11 @@ const updateTeam = async (req, res) => {
             languages,
             teamType,
             maxMembers,
-            visibility
+            visibility,
+            tournamentName,
+            requiredRoles,
+            minimumRank,
+            recruitmentStatus
         } = req.body;
 
         if (!mongoose.Types.ObjectId.isValid(teamId)) {
@@ -230,6 +279,10 @@ const updateTeam = async (req, res) => {
         if (languages !== undefined) team.languages = Array.isArray(languages) ? languages : [];
         if (teamType !== undefined) team.teamType = teamType;
         if (visibility !== undefined) team.visibility = visibility;
+        if (tournamentName !== undefined) team.tournamentName = tournamentName.trim();
+        if (requiredRoles !== undefined) team.requiredRoles = Array.isArray(requiredRoles) ? requiredRoles.map(r => r.trim()) : [];
+        if (minimumRank !== undefined) team.minimumRank = minimumRank.trim();
+        if (recruitmentStatus !== undefined) team.recruitmentStatus = recruitmentStatus;
 
         await team.save();
 
@@ -276,6 +329,7 @@ const deleteTeam = async (req, res) => {
         // Delete team and all associated pending request/invitations
         await Team.findByIdAndDelete(teamId);
         await TeamRequest.deleteMany({ team: teamId });
+        await Conversation.deleteMany({ team: teamId });
 
         return res.status(200).json(
             new ApiResponse(
@@ -329,6 +383,12 @@ const leaveTeam = async (req, res) => {
         // Remove from members list
         team.members.splice(memberIndex, 1);
         await team.save();
+
+        // Remove user from the team group chat conversation participants
+        await Conversation.updateOne(
+            { team: teamId },
+            { $pull: { participants: userId } }
+        );
 
         return res.status(200).json(
             new ApiResponse(
@@ -399,6 +459,12 @@ const removeMember = async (req, res) => {
         // Remove from members
         team.members = team.members.filter(m => m.user.toString() !== userId.toString());
         await team.save();
+
+        // Remove user from the team group chat conversation participants
+        await Conversation.updateOne(
+            { team: teamId },
+            { $pull: { participants: userId } }
+        );
 
         return res.status(200).json(
             new ApiResponse(

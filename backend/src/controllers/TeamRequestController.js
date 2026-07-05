@@ -3,6 +3,7 @@ import { Team } from "../models/Team.models.js";
 import { TeamRequest } from "../models/TeamRequest.models.js";
 import { Friend } from "../models/Friend.models.js";
 import { User } from "../models/User.models.js";
+import { Conversation } from "../models/Conversation.models.js";
 import { ApiError } from "../utils/APIerror.js";
 import { ApiResponse } from "../utils/APIresponse.js";
 
@@ -10,6 +11,7 @@ import { ApiResponse } from "../utils/APIresponse.js";
 const sendJoinRequest = async (req, res) => {
     try {
         const { teamId } = req.params;
+        const { role } = req.body;
         const userId = req.user._id;
 
         if (!mongoose.Types.ObjectId.isValid(teamId)) {
@@ -32,6 +34,13 @@ const sendJoinRequest = async (req, res) => {
             );
         }
 
+        // Check recruitment status
+        if (team.recruitmentStatus !== "Open") {
+            return res.status(400).json(
+                new ApiError(400, "Recruitment is closed for this team")
+            );
+        }
+
         // Check if user is already a member
         const isMember = team.members.some(m => m.user.toString() === userId.toString());
         if (isMember) {
@@ -45,6 +54,29 @@ const sendJoinRequest = async (req, res) => {
             return res.status(400).json(
                 new ApiError(400, "This team is already full")
             );
+        }
+
+        // Role availability checks if team has required roles or is tournament style
+        if (team.teamType === "Tournament" || (team.requiredRoles && team.requiredRoles.length > 0)) {
+            if (!role || role.trim() === "") {
+                return res.status(400).json(
+                    new ApiError(400, "A specific role is required to apply for this team")
+                );
+            }
+            const normalizedRole = role.trim();
+            const isRoleRequired = team.requiredRoles.some(r => r.toLowerCase() === normalizedRole.toLowerCase());
+            if (!isRoleRequired) {
+                return res.status(400).json(
+                    new ApiError(400, `The role '${role}' is not in the required roles list for this team`)
+                );
+            }
+
+            const isRoleTaken = team.members.some(m => m.assignedRole && m.assignedRole.toLowerCase() === normalizedRole.toLowerCase());
+            if (isRoleTaken) {
+                return res.status(400).json(
+                    new ApiError(400, `The role '${role}' is already occupied by another team member`)
+                );
+            }
         }
 
         // Check for existing pending request or invitation
@@ -66,6 +98,7 @@ const sendJoinRequest = async (req, res) => {
             user: userId,
             sender: userId,
             type: "JoinRequest",
+            role: role ? role.trim() : "",
             status: "Pending"
         });
 
@@ -84,11 +117,11 @@ const sendJoinRequest = async (req, res) => {
     }
 };
 
-// Send Team Invitation (Leader/Co-Leader invites a Friend)
+// Send Team Invitation (Leader/Co-Leader invites a Player)
 const sendTeamInvitation = async (req, res) => {
     try {
         const { teamId } = req.params;
-        const { userId } = req.body;
+        const { userId, role } = req.body;
         const senderId = req.user._id;
 
         if (!mongoose.Types.ObjectId.isValid(teamId) || !mongoose.Types.ObjectId.isValid(userId)) {
@@ -112,17 +145,11 @@ const sendTeamInvitation = async (req, res) => {
             );
         }
 
-        // Check friendship status (Invitation limit to Friends)
-        const isFriend = await Friend.findOne({
-            $or: [
-                { user1: senderId, user2: userId },
-                { user1: userId, user2: senderId }
-            ]
-        });
-
-        if (!isFriend) {
-            return res.status(400).json(
-                new ApiError(400, "Access Denied: You can only invite users from your friends list")
+        // Verify target user exists
+        const targetUser = await User.findById(userId);
+        if (!targetUser) {
+            return res.status(404).json(
+                new ApiError(404, "Target user not found")
             );
         }
 
@@ -139,6 +166,29 @@ const sendTeamInvitation = async (req, res) => {
             return res.status(400).json(
                 new ApiError(400, "This team is already full")
             );
+        }
+
+        // Role availability checks if team has required roles or is tournament style
+        if (team.teamType === "Tournament" || (team.requiredRoles && team.requiredRoles.length > 0)) {
+            if (!role || role.trim() === "") {
+                return res.status(400).json(
+                    new ApiError(400, "A specific role is required to invite a player to this team")
+                );
+            }
+            const normalizedRole = role.trim();
+            const isRoleRequired = team.requiredRoles.some(r => r.toLowerCase() === normalizedRole.toLowerCase());
+            if (!isRoleRequired) {
+                return res.status(400).json(
+                    new ApiError(400, `The role '${role}' is not in the required roles list for this team`)
+                );
+            }
+
+            const isRoleTaken = team.members.some(m => m.assignedRole && m.assignedRole.toLowerCase() === normalizedRole.toLowerCase());
+            if (isRoleTaken) {
+                return res.status(400).json(
+                    new ApiError(400, `The role '${role}' is already occupied by another team member`)
+                );
+            }
         }
 
         // Verify duplicate request
@@ -160,6 +210,7 @@ const sendTeamInvitation = async (req, res) => {
             user: userId,
             sender: senderId,
             type: "Invitation",
+            role: role ? role.trim() : "",
             status: "Pending"
         });
 
@@ -246,6 +297,17 @@ const acceptTeamRequest = async (req, res) => {
             );
         }
 
+        // Validate role availability
+        if (request.role && request.role.trim() !== "") {
+            const normalizedRole = request.role.trim();
+            const isRoleTaken = team.members.some(m => m.assignedRole && m.assignedRole.toLowerCase() === normalizedRole.toLowerCase());
+            if (isRoleTaken) {
+                return res.status(400).json(
+                    new ApiError(400, `Cannot accept request: The role '${request.role}' is already occupied`)
+                );
+            }
+        }
+
         // Update request status
         request.status = "Accepted";
         await request.save();
@@ -253,9 +315,21 @@ const acceptTeamRequest = async (req, res) => {
         // Add member
         team.members.push({
             user: request.user,
-            role: "Member"
+            role: "Member",
+            assignedRole: request.role ? request.role.trim() : ""
         });
+
+        // Close recruitment when the team is full
+        if (team.members.length >= team.maxMembers) {
+            team.recruitmentStatus = "Closed";
+        }
         await team.save();
+
+        // Add user to the team group chat conversation participants
+        await Conversation.updateOne(
+            { team: team._id },
+            { $addToSet: { participants: request.user } }
+        );
 
         return res.status(200).json(
             new ApiResponse(

@@ -32,6 +32,11 @@ const teamSchema = new mongoose.Schema(
       enum: ["Casual", "Tournament"],
       default: "Casual",
     },
+    tournamentName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     maxMembers: {
       type: Number,
       default: 5,
@@ -41,6 +46,20 @@ const teamSchema = new mongoose.Schema(
       type: String,
       enum: ["Public", "Private"],
       default: "Public",
+    },
+    requiredRoles: {
+      type: [String],
+      default: [],
+    },
+    minimumRank: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    recruitmentStatus: {
+      type: String,
+      enum: ["Open", "Closed"],
+      default: "Open",
     },
     leader: {
       type: mongoose.Schema.Types.ObjectId,
@@ -59,6 +78,10 @@ const teamSchema = new mongoose.Schema(
           enum: ["Leader", "Co-Leader", "Member"],
           default: "Member",
         },
+        assignedRole: {
+          type: String,
+          default: "",
+        },
       },
     ],
   },
@@ -69,5 +92,6 @@ const teamSchema = new mongoose.Schema(
 
 // Indexes
 teamSchema.index({ game: 1 });
+teamSchema.index({ tournamentName: 1 });
 
 export const Team = mongoose.model("Team", teamSchema);

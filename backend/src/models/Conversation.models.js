@@ -18,6 +18,14 @@ const conversationSchema = new mongoose.Schema(
       enum: ["one-to-one", "group"],
       default: "one-to-one",
     },
+    team: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Team",
+    },
+    casualTeam: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "CasualTeam",
+    },
   },
   {
     timestamps: true,

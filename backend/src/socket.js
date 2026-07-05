@@ -118,38 +118,62 @@ export const initializeSocket = (io) => {
          */
         socket.on("message:send", async (data, callback) => {
             try {
-                const { receiverId, content } = data;
+                const { receiverId, conversationId, content } = data;
 
-                if (!receiverId || !content || content.trim() === "") {
-                    if (callback) callback({ success: false, error: "Invalid receiverId or message content" });
-                    return socket.emit("message:error", { error: "Invalid receiverId or message content" });
-                }
-
-                // Verify sender and receiver are accepted friends
-                const friendship = await Friend.findOne({
-                    $or: [
-                        { user1: userId, user2: receiverId },
-                        { user1: receiverId, user2: userId }
-                    ]
-                });
-
-                if (!friendship) {
-                    const errMsg = "Access Denied: You can only chat with accepted friends";
+                if (!content || content.trim() === "") {
+                    const errMsg = "Invalid message content";
                     if (callback) callback({ success: false, error: errMsg });
                     return socket.emit("message:error", { error: errMsg });
                 }
 
-                // Find or create conversation
-                let conversation = await Conversation.findOne({
-                    chatType: "one-to-one",
-                    participants: { $all: [userId, receiverId] }
-                });
+                let conversation;
 
-                if (!conversation) {
-                    conversation = await Conversation.create({
-                        participants: [userId, receiverId],
-                        chatType: "one-to-one"
+                if (conversationId) {
+                    conversation = await Conversation.findById(conversationId);
+                    if (!conversation) {
+                        const errMsg = "Conversation not found";
+                        if (callback) callback({ success: false, error: errMsg });
+                        return socket.emit("message:error", { error: errMsg });
+                    }
+
+                    // Verify sender is a participant
+                    const isParticipant = conversation.participants.some(p => p.toString() === userId);
+                    if (!isParticipant) {
+                        const errMsg = "Access Denied: You are not a participant in this conversation";
+                        if (callback) callback({ success: false, error: errMsg });
+                        return socket.emit("message:error", { error: errMsg });
+                    }
+                } else if (receiverId) {
+                    // Verify sender and receiver are accepted friends
+                    const friendship = await Friend.findOne({
+                        $or: [
+                            { user1: userId, user2: receiverId },
+                            { user1: receiverId, user2: userId }
+                        ]
                     });
+
+                    if (!friendship) {
+                        const errMsg = "Access Denied: You can only chat with accepted friends";
+                        if (callback) callback({ success: false, error: errMsg });
+                        return socket.emit("message:error", { error: errMsg });
+                    }
+
+                    // Find or create conversation
+                    conversation = await Conversation.findOne({
+                        chatType: "one-to-one",
+                        participants: { $all: [userId, receiverId] }
+                    });
+
+                    if (!conversation) {
+                        conversation = await Conversation.create({
+                            participants: [userId, receiverId],
+                            chatType: "one-to-one"
+                        });
+                    }
+                } else {
+                    const errMsg = "Either receiverId or conversationId is required";
+                    if (callback) callback({ success: false, error: errMsg });
+                    return socket.emit("message:error", { error: errMsg });
                 }
 
                 // Persist the message
@@ -165,9 +189,10 @@ export const initializeSocket = (io) => {
 
                 const populatedMessage = await message.populate("sender", "username avatar");
 
-                // Emit real-time updates to receiver and sender rooms
-                io.to(`user:${receiverId}`).emit("message:received", populatedMessage);
-                io.to(`user:${userId}`).emit("message:received", populatedMessage);
+                // Broadcast message to all participants of this conversation
+                conversation.participants.forEach(participantId => {
+                    io.to(`user:${participantId.toString()}`).emit("message:received", populatedMessage);
+                });
 
                 if (callback) {
                     callback({ success: true, message: populatedMessage });

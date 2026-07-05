@@ -11,6 +11,9 @@ import PlayerRequestRoute from "./src/routes/PlayerRequestRoute.js";
 import FriendRoute from "./src/routes/FriendRoute.js";
 import TeamRoute from "./src/routes/TeamRoute.js";
 import ChatRoute from "./src/routes/ChatRoute.js";
+import CasualTeamRoute from "./src/routes/CasualTeamRoute.js";
+import { verifyJWT } from "./src/middlewares/verifyJWT.js";
+import { resolveGameContext } from "./src/middlewares/resolveGameContext.js";
 
 const app = express()
 
@@ -23,12 +26,18 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-app.use("/api/v1/user",UserRoute);
-app.use("/api/v1/profile",ProfileRoute);
-app.use("/api/v1/game-profile",GameProfileRoute);
-app.use("/api/v1/discovery",DiscoveryRoute);
-app.use("/api/v1/player-request",PlayerRequestRoute);
-app.use("/api/v1/friend",FriendRoute);
-app.use("/api/v1/team",TeamRoute);
+// Global/Non-workspace routes
+app.use("/api/v1/user", UserRoute);
+app.use("/api/v1/profile", ProfileRoute);
+app.use("/api/v1/game-profile", GameProfileRoute);
 app.use("/api/v1/chat", ChatRoute);
+
+// Workspace-scoped / Game-context-based routes
+// All routes registered below automatically run through verifyJWT and resolveGameContext
+app.use("/api/v1/game/:gameProfileId/discovery", verifyJWT, resolveGameContext, DiscoveryRoute);
+app.use("/api/v1/game/:gameProfileId/player-request", verifyJWT, resolveGameContext, PlayerRequestRoute);
+app.use("/api/v1/game/:gameProfileId/friend", verifyJWT, resolveGameContext, FriendRoute);
+app.use("/api/v1/game/:gameProfileId/team", verifyJWT, resolveGameContext, TeamRoute);
+app.use("/api/v1/game/:gameProfileId/casual-team", verifyJWT, resolveGameContext, CasualTeamRoute);
+
 export default app;

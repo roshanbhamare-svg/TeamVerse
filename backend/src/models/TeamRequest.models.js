@@ -27,6 +27,10 @@ const teamRequestSchema = new mongoose.Schema(
       enum: ["Pending", "Accepted", "Rejected"],
       default: "Pending",
     },
+    role: {
+      type: String,
+      default: "",
+    },
   },
   {
     timestamps: true,

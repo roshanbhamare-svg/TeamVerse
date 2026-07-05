@@ -8,7 +8,6 @@ import { ApiResponse } from "../utils/APIresponse.js";
 const searchPlayers = async (req, res) => {
     try {
         const {
-            gameName,
             rank,
             region,
             preferredRole,
@@ -16,6 +15,7 @@ const searchPlayers = async (req, res) => {
             language,
             playTime,
             lookingForMode,
+            gameUID,
             username,
             page = 1,
             limit = 10,
@@ -23,10 +23,11 @@ const searchPlayers = async (req, res) => {
             sortType = "desc"
         } = req.query;
 
-        // Base query conditions: public profiles only, and exclude current user's profiles
+        // Base query conditions: public profiles only, exclude current user, and scope to the active game context
         const query = {
             visibility: "Public",
-            user: { $ne: req.user._id }
+            user: { $ne: req.user._id },
+            gameName: { $regex: new RegExp("^" + req.gameName + "$", "i") }
         };
 
         // If username filter is provided, find matching users first
@@ -36,7 +37,6 @@ const searchPlayers = async (req, res) => {
             }).select("_id");
 
             if (users.length === 0) {
-                // If no matching users found, return empty results early
                 return res.status(200).json(
                     new ApiResponse(
                         200,
@@ -58,11 +58,12 @@ const searchPlayers = async (req, res) => {
             query.user = { $in: userIds, $ne: req.user._id };
         }
 
-        // Apply Game Profile filters
-        if (gameName && gameName.trim() !== "") {
-            query.gameName = { $regex: gameName.trim(), $options: "i" };
+        // Direct Game UID search (exact match within the selected game)
+        if (gameUID && gameUID.trim() !== "") {
+            query.gameUID = { $regex: gameUID.trim(), $options: "i" };
         }
 
+        // Apply additional Game Profile filters
         if (rank && rank.trim() !== "") {
             query.rank = { $regex: rank.trim(), $options: "i" };
         }
