@@ -12,6 +12,7 @@ import FriendRoute from "./src/routes/FriendRoute.js";
 import TeamRoute from "./src/routes/TeamRoute.js";
 import ChatRoute from "./src/routes/ChatRoute.js";
 import CasualTeamRoute from "./src/routes/CasualTeamRoute.js";
+import LFGRoute from "./src/routes/LFGRoute.js";
 import { verifyJWT } from "./src/middlewares/verifyJWT.js";
 import { resolveGameContext } from "./src/middlewares/resolveGameContext.js";
 
@@ -39,5 +40,6 @@ app.use("/api/v1/game/:gameProfileId/player-request", verifyJWT, resolveGameCont
 app.use("/api/v1/game/:gameProfileId/friend", verifyJWT, resolveGameContext, FriendRoute);
 app.use("/api/v1/game/:gameProfileId/team", verifyJWT, resolveGameContext, TeamRoute);
 app.use("/api/v1/game/:gameProfileId/casual-team", verifyJWT, resolveGameContext, CasualTeamRoute);
+app.use("/api/v1/game/:gameProfileId/lfg", verifyJWT, resolveGameContext, LFGRoute);
 
 export default app;
