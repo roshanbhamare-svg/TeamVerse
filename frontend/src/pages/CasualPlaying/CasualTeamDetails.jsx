@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 import { useChat } from '../../context/ChatContext';
+import TeamChatSidebar from '../../components/TeamChatSidebar';
 
 // ── Toast Banner ─────────────────────────────────────────────────────────────
 const Toast = ({ message, type = 'success' }) => {
@@ -11,15 +12,18 @@ const Toast = ({ message, type = 'success' }) => {
   return (
     <div style={{
       position: 'fixed', top: '24px', right: '24px', zIndex: 1100,
-      background: isError ? 'rgba(239, 68, 68, 0.15)' : 'linear-gradient(135deg, rgba(0, 245, 212, 0.15), rgba(0, 187, 249, 0.15))',
-      border: `1px solid ${isError ? 'rgba(239, 68, 68, 0.5)' : 'var(--accent-cyan)'}`,
-      borderRadius: '10px', padding: '14px 22px',
+      background: isError
+        ? 'rgba(239,68,68,0.12)'
+        : 'linear-gradient(135deg, rgba(0,245,212,0.12), rgba(0,187,249,0.12))',
+      border: `1px solid ${isError ? 'rgba(239,68,68,0.5)' : 'var(--accent-cyan)'}`,
+      borderRadius: '12px', padding: '14px 22px',
       color: isError ? '#fca5a5' : 'var(--accent-cyan)',
-      fontWeight: '600', fontSize: '14px',
-      boxShadow: `0 0 20px ${isError ? 'rgba(239, 68, 68, 0.2)' : 'rgba(0, 245, 212, 0.3)'}`,
-      backdropFilter: 'blur(12px)',
+      fontWeight: '700', fontSize: '14px',
+      boxShadow: `0 0 24px ${isError ? 'rgba(239,68,68,0.25)' : 'rgba(0,245,212,0.3)'}, 0 8px 24px rgba(0,0,0,0.5)`,
+      backdropFilter: 'blur(16px)',
       display: 'flex', alignItems: 'center', gap: '10px',
-      animation: 'fadeIn 0.3s ease',
+      animation: 'toastSlideIn 0.35s cubic-bezier(0.34,1.56,0.64,1)',
+      maxWidth: '360px',
     }}>
       <span style={{ fontSize: '18px' }}>{isError ? '⚠' : '✓'}</span>
       {message}
@@ -31,15 +35,11 @@ const Toast = ({ message, type = 'success' }) => {
 const ConfirmModal = ({ open, title, message, onConfirm, onCancel }) => {
   if (!open) return null;
   return (
-    <div style={{
-      position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-      background: 'rgba(0,0,0,0.8)', zIndex: 1050,
-      display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
-    }}>
-      <div className="glass-panel" style={{ width: '100%', maxWidth: '400px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className="modal-overlay">
+      <div className="glass-panel modal-content" style={{ width: '100%', maxWidth: '420px', padding: '28px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
         <h3 className="neon-text-purple" style={{ margin: 0, fontSize: '18px' }}>{title}</h3>
-        <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0 }}>{message}</p>
-        <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0, lineHeight: '1.6' }}>{message}</p>
+        <div style={{ display: 'flex', gap: '12px', marginTop: '4px' }}>
           <button className="btn-cyan" onClick={onConfirm} style={{ flex: 1 }}>Confirm</button>
           <button className="btn-secondary" onClick={onCancel} style={{ flex: 1 }}>Cancel</button>
         </div>
@@ -66,12 +66,12 @@ const CasualTeamDetails = () => {
   const [toastMsg, setToastMsg] = useState('');
   const [toastType, setToastType] = useState('success');
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmAction, setConfirmAction] = useState(null); // { type, label, handler }
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const showToast = (msg, type = 'success') => {
     setToastMsg(msg);
     setToastType(type);
-    setTimeout(() => setToastMsg(''), 3000);
+    setTimeout(() => setToastMsg(''), 3500);
   };
 
   const fetchDetails = async () => {
@@ -192,7 +192,24 @@ const CasualTeamDetails = () => {
     setConfirmOpen(true);
   };
 
-  if (loading) return <p style={{ color: 'var(--text-muted)' }}>Loading squad details...</p>;
+  if (loading) return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', animation: 'fadeInUp 0.4s ease' }}>
+      <div className="glass-panel" style={{ padding: '30px' }}>
+        <div className="skeleton skeleton-text" style={{ width: '45%', height: 28, marginBottom: 12 }} />
+        <div className="skeleton skeleton-text" style={{ width: '65%', height: 14, marginBottom: 8 }} />
+        <div className="skeleton skeleton-text" style={{ width: '35%', height: 14 }} />
+      </div>
+      <div className="glass-panel" style={{ padding: '24px' }}>
+        <div className="skeleton skeleton-text" style={{ width: '30%', height: 18, marginBottom: 16 }} />
+        {[1,2,3].map(i => (
+          <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 14, padding: '4px 0' }}>
+            <div className="skeleton skeleton-avatar" style={{ width: 36, height: 36, flexShrink: 0 }} />
+            <div className="skeleton skeleton-text" style={{ width: 120 }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
   if (error) return <div className="glass-panel" style={{ padding: '20px', color: '#fca5a5' }}>{error}</div>;
   if (!team) return null;
 
@@ -201,178 +218,251 @@ const CasualTeamDetails = () => {
   const isCoLeader = currentMemberInfo?.role === 'Co-Leader';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <Toast message={toastMsg} type={toastType} />
-      <ConfirmModal
-        open={confirmOpen}
-        title="Are you sure?"
-        message={`Are you sure you want to perform: ${confirmAction?.label}?`}
-        onConfirm={() => {
-          confirmAction?.handler();
-          setConfirmOpen(false);
-          setConfirmAction(null);
-        }}
-        onCancel={() => {
-          setConfirmOpen(false);
-          setConfirmAction(null);
-        }}
-      />
+    <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', animation: 'fadeInUp 0.35s ease' }}>
       
-      {/* Team Info Header */}
-      <div className="glass-panel" style={{ padding: '30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h2 className="neon-text-purple" style={{ margin: 0 }}>{team.name}</h2>
-          <p style={{ color: 'var(--text-muted)', margin: '6px 0 0' }}>{team.description || 'No description provided.'}</p>
-          <div style={{ display: 'flex', gap: '16px', fontSize: '13px', marginTop: '12px' }}>
-            <span>Capacity: <strong>{team.members.length} / {team.maxMembers}</strong></span>
-            <span>Game: <strong>{team.game}</strong></span>
+      {/* ── LEFT: Main Content ───────────────────────── */}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <Toast message={toastMsg} type={toastType} />
+        <ConfirmModal
+          open={confirmOpen}
+          title="Are you sure?"
+          message={`Are you sure you want to perform: ${confirmAction?.label}?`}
+          onConfirm={() => {
+            confirmAction?.handler();
+            setConfirmOpen(false);
+            setConfirmAction(null);
+          }}
+          onCancel={() => {
+            setConfirmOpen(false);
+            setConfirmAction(null);
+          }}
+        />
+        
+        {/* Team Info Header */}
+        <div className="glass-panel" style={{ padding: '28px 30px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                <h2 className="neon-text-purple" style={{ margin: 0, fontSize: '22px' }}>{team.name}</h2>
+                <span className="badge badge-purple">{team.game}</span>
+              </div>
+              <p style={{ color: 'var(--text-muted)', margin: '0 0 12px', fontSize: '14px', lineHeight: '1.6' }}>
+                {team.description || 'No description provided.'}
+              </p>
+              <div style={{ display: 'flex', gap: '20px', fontSize: '13px' }}>
+                <span style={{ color: 'var(--text-muted)' }}>
+                  Capacity: <strong style={{ color: 'var(--accent-cyan)' }}>{team.members.length} / {team.maxMembers}</strong>
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+              {(isLeader || isCoLeader) && (
+                <button className="btn-primary" onClick={loadFriendsToInvite} style={{ padding: '9px 18px', fontSize: '12px' }}>+ INVITE</button>
+              )}
+              {isLeader && (
+                <button className="btn-secondary" onClick={() => setTransferModalOpen(true)} style={{ padding: '9px 18px', fontSize: '12px' }}>TRANSFER LEAD</button>
+              )}
+              {isLeader && (
+                <button className="btn-danger" onClick={() => triggerConfirm('Delete Team', deleteTeam)} style={{ padding: '9px 18px', fontSize: '12px' }}>DELETE</button>
+              )}
+              {!isLeader && (
+                <button className="btn-danger" onClick={() => triggerConfirm('Leave Team', leaveTeam)} style={{ padding: '9px 18px', fontSize: '12px' }}>LEAVE TEAM</button>
+              )}
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <button className="btn-cyan" onClick={() => openChatWithTeam(teamId, 'casualTeam')}>
-            💬 CHAT
-          </button>
-          {(isLeader || isCoLeader) && (
-            <button className="btn-cyan" onClick={loadFriendsToInvite}>+ INVITE PLAYERS</button>
-          )}
-          {isLeader && (
-            <button className="btn-cyan" onClick={() => setTransferModalOpen(true)}>TRANSFER LEADERSHIP</button>
-          )}
-          {isLeader && (
-            <button className="btn-danger" onClick={() => triggerConfirm('Delete Team', deleteTeam)}>DELETE TEAM</button>
-          )}
-          {!isLeader && (
-            <button className="btn-danger" onClick={() => triggerConfirm('Leave Team', leaveTeam)}>LEAVE TEAM</button>
-          )}
-        </div>
-      </div>
-
-      {/* Member Lists & Role Enforcements */}
-      <div className="glass-panel" style={{ padding: '24px' }}>
-        <h3 className="neon-text-cyan" style={{ margin: '0 0 16px' }}>TEAM MEMBERS</h3>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-glass)' }}>
-                <th style={{ padding: '12px' }}>Username</th>
-                <th style={{ padding: '12px' }}>Role</th>
-                <th style={{ padding: '12px' }}>Discord</th>
-                <th style={{ padding: '12px', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {team.members.map((member) => {
-                const memberIsLeader = member.role === 'Leader';
-                const memberIsCoLeader = member.role === 'Co-Leader';
-                return (
-                  <tr key={member.user?._id} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)' }}>
-                    <td style={{ padding: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <img src={member.user?.avatar || 'https://api.dicebear.com/7.x/bottts/svg?seed=avatar'} alt="" style={{ width: '32px', height: '32px', borderRadius: '50%' }} />
-                      <span>{member.user?.username}</span>
-                    </td>
-                    <td style={{ padding: '12px' }}>
-                      <span style={{ 
-                        fontSize: '11px', 
-                        background: memberIsLeader ? 'rgba(0, 245, 212, 0.15)' : memberIsCoLeader ? 'rgba(157, 78, 221, 0.15)' : 'rgba(255,255,255,0.05)', 
-                        color: memberIsLeader ? 'var(--accent-cyan)' : memberIsCoLeader ? 'var(--accent-purple-glow)' : 'var(--text-muted)',
-                        padding: '2px 8px',
-                        borderRadius: '10px'
-                      }}>
-                        {member.role}
-                      </span>
-                    </td>
-                    <td style={{ padding: '12px' }}>{member.user?.discordUsername || 'N/A'}</td>
-                    <td style={{ padding: '12px', textAlign: 'right' }}>
-                      {isLeader && !memberIsLeader && (
-                        <div style={{ display: 'inline-flex', gap: '8px' }}>
-                          {!memberIsCoLeader ? (
-                            <button className="btn-cyan" onClick={() => promoteMember(member.user?._id)} style={{ padding: '4px 8px', fontSize: '11px' }}>Promote</button>
-                          ) : (
-                            <button className="btn-secondary" onClick={() => demoteMember(member.user?._id)} style={{ padding: '4px 8px', fontSize: '11px' }}>Demote</button>
-                          )}
-                          <button className="btn-danger" onClick={() => triggerConfirm(`Remove ${member.user?.username}`, () => removeMember(member.user?._id))} style={{ padding: '4px 8px', fontSize: '11px' }}>Remove</button>
+        {/* Member Table */}
+        <div className="glass-panel" style={{ padding: '24px' }}>
+          <h3 className="neon-text-cyan" style={{ margin: '0 0 18px', fontSize: '14px', letterSpacing: '1px' }}>
+            SQUAD MEMBERS
+            <span style={{ marginLeft: '8px', background: 'rgba(0,245,212,0.12)', color: 'var(--accent-cyan)', border: '1px solid rgba(0,245,212,0.25)', padding: '1px 8px', borderRadius: '20px', fontSize: '11px' }}>
+              {team.members.length}
+            </span>
+          </h3>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-glass)' }}>
+                  <th style={{ padding: '10px 12px', fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', letterSpacing: '1px', textTransform: 'uppercase' }}>Player</th>
+                  <th style={{ padding: '10px 12px', fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', letterSpacing: '1px', textTransform: 'uppercase' }}>Role</th>
+                  <th style={{ padding: '10px 12px', fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', letterSpacing: '1px', textTransform: 'uppercase' }}>Discord</th>
+                  <th style={{ padding: '10px 12px', fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', letterSpacing: '1px', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {team.members.map((member) => {
+                  const memberIsLeader = member.role === 'Leader';
+                  const memberIsCoLeader = member.role === 'Co-Leader';
+                  return (
+                    <tr key={member.user?._id} className="table-row-hover" style={{ borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
+                      <td style={{ padding: '12px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <img
+                            src={member.user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${member.user?.username}`}
+                            alt=""
+                            className="avatar"
+                            style={{ width: 36, height: 36 }}
+                          />
+                          <span style={{ fontWeight: '600', fontSize: '14px' }}>{member.user?.username}</span>
                         </div>
-                      )}
-                      {isCoLeader && !memberIsLeader && !memberIsCoLeader && (
-                        <button className="btn-danger" onClick={() => triggerConfirm(`Remove ${member.user?.username}`, () => removeMember(member.user?._id))} style={{ padding: '4px 8px', fontSize: '11px' }}>Remove</button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </td>
+                      <td style={{ padding: '12px' }}>
+                        <span className={
+                          memberIsLeader ? 'badge badge-cyan' :
+                          memberIsCoLeader ? 'badge badge-purple' :
+                          'badge badge-muted'
+                        }>
+                          {memberIsLeader ? '👑 ' : memberIsCoLeader ? '⭐ ' : ''}{member.role}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px', fontSize: '13px', color: 'var(--text-muted)' }}>{member.user?.discordUsername || 'N/A'}</td>
+                      <td style={{ padding: '12px', textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                          <button
+                            className="btn-ghost"
+                            onClick={() => navigate(`/friend-profile/${member.user?._id}`)}
+                            style={{ padding: '5px 10px', fontSize: '11px' }}
+                          >
+                            View Profile
+                          </button>
+
+                          {isLeader && !memberIsLeader && (
+                            <>
+                              {!memberIsCoLeader ? (
+                                <button className="btn-cyan" onClick={() => promoteMember(member.user?._id)} style={{ padding: '5px 10px', fontSize: '11px' }}>Promote</button>
+                              ) : (
+                                <button className="btn-secondary" onClick={() => demoteMember(member.user?._id)} style={{ padding: '5px 10px', fontSize: '11px' }}>Demote</button>
+                              )}
+                              <button className="btn-danger" onClick={() => triggerConfirm(`Remove ${member.user?.username}`, () => removeMember(member.user?._id))} style={{ padding: '5px 10px', fontSize: '11px' }}>Remove</button>
+                            </>
+                          )}
+                          {isCoLeader && !memberIsLeader && !memberIsCoLeader && (
+                            <button className="btn-danger" onClick={() => triggerConfirm(`Remove ${member.user?.username}`, () => removeMember(member.user?._id))} style={{ padding: '5px 10px', fontSize: '11px' }}>Remove</button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-      {/* Invite Friends Modal */}
-      {invitesModalOpen && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.8)', zIndex: 999,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
-        }}>
-          <div className="glass-panel" style={{ width: '100%', maxWidth: '500px', padding: '30px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
-              <h3 className="neon-text-purple" style={{ margin: 0 }}>INVITE FRIENDS</h3>
-              <button onClick={() => setInvitesModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '24px', cursor: 'pointer' }}>&times;</button>
+        {/* Invite Friends Modal */}
+        {invitesModalOpen && (
+          <div className="modal-overlay">
+            <div className="glass-panel modal-content" style={{ width: '100%', maxWidth: '500px', padding: '30px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px', alignItems: 'center' }}>
+                <h3 className="neon-text-purple" style={{ margin: 0 }}>INVITE FRIENDS</h3>
+                <button onClick={() => setInvitesModalOpen(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '22px', cursor: 'pointer', lineHeight: 1 }}>✕</button>
+              </div>
+
+              {invitesLoading ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {[1,2,3].map(i => (
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px' }}>
+                      <div className="skeleton skeleton-text" style={{ width: 120 }} />
+                      <div className="skeleton skeleton-text" style={{ width: 60 }} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '320px', overflowY: 'auto' }}>
+                  {friends.length === 0 ? (
+                    <div className="empty-state">
+                      <div className="empty-state-icon">👥</div>
+                      <p className="empty-state-title">No friends to invite</p>
+                      <p className="empty-state-subtitle">Add friends first to invite them to your squad.</p>
+                    </div>
+                  ) : (
+                    friends.map((friend) => (
+                      <div key={friend._id} className="request-card">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <img
+                            src={friend.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${friend.username}`}
+                            alt=""
+                            className="avatar"
+                            style={{ width: 34, height: 34 }}
+                          />
+                          <span style={{ fontWeight: '600' }}>{friend.username}</span>
+                        </div>
+                        <button className="btn-cyan" onClick={() => invitePlayer(friend._id)} style={{ padding: '6px 14px', fontSize: '11px' }}>Invite</button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              <button className="btn-secondary" onClick={() => setInvitesModalOpen(false)} style={{ width: '100%', marginTop: '20px' }}>CLOSE</button>
             </div>
+          </div>
+        )}
 
-            {invitesLoading ? <p style={{ color: 'var(--text-muted)' }}>Loading friends...</p> : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '300px', overflowY: 'auto' }}>
-                {friends.length === 0 ? (
-                  <p style={{ color: 'var(--text-muted)' }}>No friends available to invite.</p>
+        {/* Transfer Leadership Modal */}
+        {transferModalOpen && (
+          <div className="modal-overlay">
+            <div className="glass-panel modal-content" style={{ width: '100%', maxWidth: '500px', padding: '30px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px', alignItems: 'center' }}>
+                <h3 className="neon-text-purple" style={{ margin: 0 }}>TRANSFER LEADERSHIP</h3>
+                <button onClick={() => setTransferModalOpen(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '22px', cursor: 'pointer', lineHeight: 1 }}>✕</button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '320px', overflowY: 'auto' }}>
+                {team.members.filter(m => m.user?._id !== currentUser?._id).length === 0 ? (
+                  <div className="empty-state">
+                    <p className="empty-state-title">No other members</p>
+                    <p className="empty-state-subtitle">You need at least one other member to transfer leadership.</p>
+                  </div>
                 ) : (
-                  friends.map((friend) => (
-                    <div key={friend._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px', borderBottom: '1px solid rgba(255,255,255,0.02)' }}>
-                      <span style={{ fontWeight: '600' }}>{friend.username}</span>
-                      <button className="btn-cyan" onClick={() => invitePlayer(friend._id)} style={{ padding: '4px 10px', fontSize: '11px' }}>Invite</button>
+                  team.members.filter(m => m.user?._id !== currentUser?._id).map((member) => (
+                    <div key={member.user?._id} className="request-card">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <img
+                          src={member.user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${member.user?.username}`}
+                          alt=""
+                          className="avatar"
+                          style={{ width: 34, height: 34 }}
+                        />
+                        <div>
+                          <div style={{ fontWeight: '600' }}>{member.user?.username}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{member.role}</div>
+                        </div>
+                      </div>
+                      <button
+                        className="btn-cyan"
+                        onClick={() => triggerConfirm(`Transfer Leadership to ${member.user?.username}`, () => transferLeadership(member.user?._id))}
+                        style={{ padding: '6px 14px', fontSize: '11px' }}
+                      >
+                        Transfer
+                      </button>
                     </div>
                   ))
                 )}
               </div>
-            )}
 
-            <button className="btn-secondary" onClick={() => setInvitesModalOpen(false)} style={{ width: '100%', marginTop: '20px' }}>CLOSE</button>
-          </div>
-        </div>
-      )}
-
-      {/* Transfer Leadership Modal */}
-      {transferModalOpen && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.8)', zIndex: 999,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
-        }}>
-          <div className="glass-panel" style={{ width: '100%', maxWidth: '500px', padding: '30px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
-              <h3 className="neon-text-purple" style={{ margin: 0 }}>TRANSFER LEADERSHIP</h3>
-              <button onClick={() => setTransferModalOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '24px', cursor: 'pointer' }}>&times;</button>
+              <button className="btn-secondary" onClick={() => setTransferModalOpen(false)} style={{ width: '100%', marginTop: '20px' }}>CLOSE</button>
             </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '300px', overflowY: 'auto' }}>
-              {team.members.filter(m => m.user?._id !== currentUser?._id).length === 0 ? (
-                <p style={{ color: 'var(--text-muted)' }}>No other members available to transfer leadership to.</p>
-              ) : (
-                team.members.filter(m => m.user?._id !== currentUser?._id).map((member) => (
-                  <div key={member.user?._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px', borderBottom: '1px solid rgba(255,255,255,0.02)' }}>
-                    <span style={{ fontWeight: '600' }}>{member.user?.username} ({member.role})</span>
-                    <button className="btn-cyan" onClick={() => triggerConfirm(`Transfer Leadership to ${member.user?.username}`, () => transferLeadership(member.user?._id))} style={{ padding: '4px 10px', fontSize: '11px' }}>Transfer</button>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <button className="btn-secondary" onClick={() => setTransferModalOpen(false)} style={{ width: '100%', marginTop: '20px' }}>CLOSE</button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      <style>{`
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
-      `}</style>
+      {/* ── RIGHT: Chat Sidebar ──────────────────────── */}
+      <div style={{
+        width: '320px',
+        flexShrink: 0,
+        position: 'sticky',
+        top: '80px',
+        height: 'calc(100vh - 110px)',
+        display: 'flex',
+        flexDirection: 'column',
+        animation: 'slideInRight 0.35s ease',
+      }}>
+        <TeamChatSidebar chatType="casualTeam" teamId={teamId} gameProfileId={gameProfileId} title={team.name} />
+      </div>
+
     </div>
   );
 };
