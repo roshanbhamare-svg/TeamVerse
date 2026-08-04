@@ -5,7 +5,7 @@ import { Conversation } from "../models/Conversation.models.js";
 import { Message } from "../models/Message.models.js";
 import { GameProfile } from "../models/Gameprofile.models.js";
 import { ApiError } from "../utils/APIerror.js";
-import { ApiResponse } from "../utils/ApiResponse.js";
+import { ApiResponse } from "../utils/APIresponse.js";
 
 // Helper to auto-expire posts
 const checkAndExpirePosts = async (profileIds) => {
