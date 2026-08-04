@@ -1,1 +1,1 @@
-# TeamVerse
+# TeamVerse - Team Match Making Website
