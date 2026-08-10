@@ -2,8 +2,10 @@ import mongoose from "mongoose";
 import { Team } from "../models/Team.models.js";
 import { TeamRequest } from "../models/TeamRequest.models.js";
 import { Conversation } from "../models/Conversation.models.js";
+import { User } from "../models/User.models.js";
 import { ApiError } from "../utils/APIerror.js";
 import { ApiResponse } from "../utils/APIresponse.js";
+import { isUserOnline } from "../socket.js";
 
 // Create Team — game is automatically set from the active game context
 const createTeam = async (req, res) => {
@@ -108,10 +110,16 @@ const getTeamDetails = async (req, res) => {
             );
         }
 
+        const teamObj = team.toObject();
+        teamObj.members = teamObj.members.map(member => ({
+            ...member,
+            isOnline: isUserOnline(member.user._id)
+        }));
+
         return res.status(200).json(
             new ApiResponse(
                 200,
-                team,
+                teamObj,
                 "Team Details Fetched Successfully"
             )
         );

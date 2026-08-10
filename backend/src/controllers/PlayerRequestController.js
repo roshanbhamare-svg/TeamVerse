@@ -5,6 +5,7 @@ import { GameProfile } from "../models/Gameprofile.models.js";
 import { Friend } from "../models/Friend.models.js";
 import { ApiError } from "../utils/APIerror.js";
 import { ApiResponse } from "../utils/APIresponse.js";
+import { emitToUser } from "../socket.js";
 
 // Send play request
 const sendPlayerRequest = async (req, res) => {
@@ -77,6 +78,13 @@ const sendPlayerRequest = async (req, res) => {
             status: "Pending"
         });
 
+        // Populate and emit to receiver
+        const populatedRequest = await PlayerRequest.findById(playerRequest._id)
+            .populate("sender", "username avatar bio country languages discordUsername profileCompleted")
+            .populate("gameProfile");
+        
+        emitToUser(receiverId, "player_request:new", populatedRequest);
+
         return res.status(201).json(
             new ApiResponse(
                 201,
@@ -127,6 +135,8 @@ const cancelPlayerRequest = async (req, res) => {
         // Update status to Cancelled
         request.status = "Cancelled";
         await request.save();
+
+        emitToUser(request.receiver, "player_request:cancelled", { requestId });
 
         return res.status(200).json(
             new ApiResponse(
@@ -189,6 +199,8 @@ const acceptPlayerRequest = async (req, res) => {
             await Friend.create({ user1: u1, user2: u2 });
         }
 
+        emitToUser(request.sender, "player_request:accepted", { requestId });
+
         return res.status(200).json(
             new ApiResponse(
                 200,
@@ -239,6 +251,8 @@ const rejectPlayerRequest = async (req, res) => {
         // Update status to Rejected
         request.status = "Rejected";
         await request.save();
+
+        emitToUser(request.sender, "player_request:rejected", { requestId });
 
         return res.status(200).json(
             new ApiResponse(

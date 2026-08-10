@@ -52,7 +52,7 @@ const CasualTeamDetails = () => {
   const { gameProfileId, teamId } = useParams();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
-  const { openChatWithTeam } = useChat();
+  const { socket, openChatWithTeam } = useChat();
 
   const [team, setTeam] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -91,6 +91,23 @@ const CasualTeamDetails = () => {
   useEffect(() => {
     fetchDetails();
   }, [gameProfileId, teamId]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const handlePresenceUpdate = ({ userId, status }) => {
+      setTeam(prev => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          members: prev.members.map(m => 
+            m.user._id === userId ? { ...m, isOnline: status === 'online' } : m
+          )
+        };
+      });
+    };
+    socket.on('presence:update', handlePresenceUpdate);
+    return () => socket.off('presence:update', handlePresenceUpdate);
+  }, [socket]);
 
   const loadFriendsToInvite = async () => {
     setInvitesLoading(true);

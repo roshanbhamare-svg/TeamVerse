@@ -3,6 +3,8 @@ import { User } from "./models/User.models.js";
 import { Friend } from "./models/Friend.models.js";
 import { Conversation } from "./models/Conversation.models.js";
 import { Message } from "./models/Message.models.js";
+import { Team } from "./models/Team.models.js";
+import { CasualTeam } from "./models/CasualTeam.models.js";
 
 // In-memory map to store online users: userId (string) -> Set of socket.id (strings)
 const userSocketMap = new Map();
@@ -42,6 +44,18 @@ export const emitChatRead = (conversationId, readByUserId, recipientUserId) => {
             conversationId,
             readBy: readByUserId
         });
+    }
+};
+
+/**
+ * Emits an arbitrary event to a specific user
+ * @param {string} userId
+ * @param {string} eventName
+ * @param {any} payload
+ */
+export const emitToUser = (userId, eventName, payload) => {
+    if (ioInstance) {
+        ioInstance.to(`user:${userId.toString()}`).emit(eventName, payload);
     }
 };
 
@@ -98,14 +112,29 @@ export const initializeSocket = (io) => {
             f.user1.toString() === userId ? f.user2.toString() : f.user1.toString()
         );
 
-        // Notify connecting user which of their friends are currently online
-        const onlineFriends = friendIds.filter(fId => userSocketMap.has(fId));
-        socket.emit("presence:online_friends", onlineFriends);
+        // Fetch user's casual teams
+        const casualTeams = await CasualTeam.find({ "members.user": socket.user._id });
+        const casualTeamMemberIds = casualTeams.flatMap(t => t.members.map(m => m.user.toString()));
 
-        // If this is the user's first connected socket tab, broadcast online status to friends
+        // Fetch user's tournament teams
+        const tournamentTeams = await Team.find({ "members.user": socket.user._id });
+        const tournamentTeamMemberIds = tournamentTeams.flatMap(t => t.members.map(m => m.user.toString()));
+
+        // Union all unique user IDs (excluding self)
+        const relatedUserIds = [...new Set([...friendIds, ...casualTeamMemberIds, ...tournamentTeamMemberIds])];
+        const selfIndex = relatedUserIds.indexOf(userId);
+        if (selfIndex > -1) {
+            relatedUserIds.splice(selfIndex, 1);
+        }
+
+        // Notify connecting user which of their related users are currently online
+        const onlineRelatedUsers = relatedUserIds.filter(id => userSocketMap.has(id));
+        socket.emit("presence:online_friends", onlineRelatedUsers);
+
+        // If this is the user's first connected socket tab, broadcast online status
         if (userSocketMap.get(userId).size === 1) {
-            friendIds.forEach(friendId => {
-                io.to(`user:${friendId}`).emit("presence:update", {
+            relatedUserIds.forEach(id => {
+                io.to(`user:${id}`).emit("presence:update", {
                     userId,
                     status: "online"
                 });
@@ -271,9 +300,9 @@ export const initializeSocket = (io) => {
                 sockets.delete(socket.id);
                 if (sockets.size === 0) {
                     userSocketMap.delete(userId);
-                    // Broadcast offline status update to all friends
-                    friendIds.forEach(friendId => {
-                        io.to(`user:${friendId}`).emit("presence:update", {
+                    // Broadcast offline status update to all related users
+                    relatedUserIds.forEach(id => {
+                        io.to(`user:${id}`).emit("presence:update", {
                             userId,
                             status: "offline"
                         });

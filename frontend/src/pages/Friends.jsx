@@ -96,7 +96,7 @@ const FriendSkeletonRow = () => (
 const Friends = () => {
   const { gameProfileId } = useParams();
   const navigate = useNavigate();
-  const { openChatWithFriend } = useChat();
+  const { openChatWithFriend, socket } = useChat();
 
   const [usernameFilter, setUsernameFilter]           = useState('');
   const [gameUIDFilter, setGameUIDFilter]             = useState('');
@@ -132,8 +132,8 @@ const Friends = () => {
     try {
       const [friendsRes, recRes, sentRes, invitesRes] = await Promise.all([
         api.get(`/game/${gameProfileId}/friend`),
-        api.get(`/game/${gameProfileId}/player-request/received`),
-        api.get(`/game/${gameProfileId}/player-request/sent`),
+        api.get(`/game/${gameProfileId}/player-request/received?status=Pending`),
+        api.get(`/game/${gameProfileId}/player-request/sent?status=Pending`),
         api.get(`/game/${gameProfileId}/casual-team/invitations/pending`),
       ]);
       if (friendsRes.data?.data)  setFriendsList(friendsRes.data.data);
@@ -145,6 +145,62 @@ const Friends = () => {
   };
 
   useEffect(() => { fetchFriendsAndRequests(); }, [gameProfileId]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleOnlineFriends = (onlineIds) => {
+      setFriendsList(prev => prev.map(f =>
+        onlineIds.includes(f._id) ? { ...f, isOnline: true } : f
+      ));
+    };
+
+    const handlePresenceUpdate = ({ userId, status }) => {
+      setFriendsList(prev => prev.map(f =>
+        f._id === userId ? { ...f, isOnline: status === 'online' } : f
+      ));
+    };
+
+    const handleNewRequest = (newReq) => {
+      setIncomingRequests(prev => [newReq, ...prev]);
+      showToast('New play request received!', 'success');
+    };
+
+    const handleCancelledRequest = ({ requestId }) => {
+      setIncomingRequests(prev => prev.filter(r => r._id !== requestId));
+    };
+
+    const handleAcceptedRequest = () => {
+      fetchFriendsAndRequests();
+      showToast('Your play request was accepted!', 'success');
+    };
+
+    const handleRejectedRequest = ({ requestId }) => {
+      setSentRequests(prev => prev.filter(r => r._id !== requestId));
+    };
+
+    const handleFriendRemoved = ({ friendId }) => {
+      setFriendsList(prev => prev.filter(f => f._id !== friendId));
+    };
+
+    socket.on('presence:online_friends', handleOnlineFriends);
+    socket.on('presence:update', handlePresenceUpdate);
+    socket.on('player_request:new', handleNewRequest);
+    socket.on('player_request:cancelled', handleCancelledRequest);
+    socket.on('player_request:accepted', handleAcceptedRequest);
+    socket.on('player_request:rejected', handleRejectedRequest);
+    socket.on('friend:removed', handleFriendRemoved);
+
+    return () => {
+      socket.off('presence:online_friends', handleOnlineFriends);
+      socket.off('presence:update', handlePresenceUpdate);
+      socket.off('player_request:new', handleNewRequest);
+      socket.off('player_request:cancelled', handleCancelledRequest);
+      socket.off('player_request:accepted', handleAcceptedRequest);
+      socket.off('player_request:rejected', handleRejectedRequest);
+      socket.off('friend:removed', handleFriendRemoved);
+    };
+  }, [socket]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -260,15 +316,23 @@ const Friends = () => {
       </AnimatePresence>
 
       {/* ── Notifications & Invites ───────────────────────────────────── */}
-      {totalNotifications > 0 && (
-        <motion.div variants={fadeUpVariants} initial="initial" animate="animate" className="glass-panel" style={{ padding: '22px 24px', borderColor: 'rgba(99,102,241,0.18)' }}>
-          <SectionHeader
-            title="Notifications & Invites"
-            count={totalNotifications}
-            color="#818cf8"
-            badgeClass="badge-indigo"
-            icon="🔔"
-          />
+      <motion.div variants={fadeUpVariants} initial="initial" animate="animate" className="glass-panel" style={{ padding: '22px 24px', borderColor: 'rgba(99,102,241,0.18)' }}>
+        <SectionHeader
+          title="Notifications & Invites"
+          count={totalNotifications}
+          color="#818cf8"
+          badgeClass="badge-indigo"
+          icon="🔔"
+        />
+
+        {totalNotifications === 0 ? (
+          <div className="empty-state" style={{ padding: '20px', minHeight: 'auto' }}>
+            <div className="empty-state-icon" style={{ fontSize: '24px' }}>✨</div>
+            <p className="empty-state-title" style={{ fontSize: '13px' }}>No new notifications</p>
+            <p className="empty-state-subtitle" style={{ fontSize: '11px' }}>You're all caught up!</p>
+          </div>
+        ) : (
+          <>
 
           {/* Squad Invitations */}
           {casualInvitations.length > 0 && (
@@ -355,8 +419,9 @@ const Friends = () => {
               </div>
             </div>
           )}
-        </motion.div>
-      )}
+          </>
+        )}
+      </motion.div>
 
       {/* ── Discover Players ─────────────────────────────────────────────── */}
       <motion.div variants={fadeUpVariants} initial="initial" animate="animate" className="glass-panel" style={{ padding: '22px 24px' }}>

@@ -4,6 +4,7 @@ import { User } from "../models/User.models.js";
 import { GameProfile } from "../models/Gameprofile.models.js";
 import { ApiError } from "../utils/APIerror.js";
 import { ApiResponse } from "../utils/APIresponse.js";
+import { isUserOnline, emitToUser } from "../socket.js";
 
 // Fetch the logged-in user's friends list — scoped to the active game context
 const getFriendsList = async (req, res) => {
@@ -59,7 +60,7 @@ const getFriendsList = async (req, res) => {
                 friendshipId: f._id,
                 ...friendObj,
                 games: gamesByUser[friendIdStr],
-                isOnline: false,
+                isOnline: isUserOnline(friendIdStr),
                 friendsSince: f.createdAt
             });
             return acc;
@@ -166,6 +167,8 @@ const removeFriend = async (req, res) => {
                 new ApiError(404, "Friendship not found or already removed")
             );
         }
+
+        emitToUser(friendId, "friend:removed", { friendId: userId });
 
         return res.status(200).json(
             new ApiResponse(
