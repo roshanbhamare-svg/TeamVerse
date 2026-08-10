@@ -6,6 +6,14 @@ class ApiError extends Error {
         this.message = message;
         this.success = false;
     }
+
+    toJSON() {
+        return {
+            statusCode: this.statusCode,
+            message: this.message,
+            success: this.success
+        };
+    }
 }
 
 export { ApiError };

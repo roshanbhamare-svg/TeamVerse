@@ -61,6 +61,7 @@ const CasualTeamDetails = () => {
   const [invitesLoading, setInvitesLoading] = useState(false);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [error, setError] = useState('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   // Toast / Dialog states
   const [toastMsg, setToastMsg] = useState('');
@@ -91,6 +92,28 @@ const CasualTeamDetails = () => {
   useEffect(() => {
     fetchDetails();
   }, [gameProfileId, teamId]);
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    setUploadingLogo(true);
+    try {
+      const response = await api.post(`/upload/casual-team/${teamId}/logo`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      setTeam(prev => ({ ...prev, logo: response.data.data.logo }));
+      showToast('Logo uploaded successfully!');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to upload logo', 'error');
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = '';
+    }
+  };
 
   useEffect(() => {
     if (!socket) return;
@@ -258,11 +281,36 @@ const CasualTeamDetails = () => {
         {/* Team Info Header */}
         <div className="glass-panel" style={{ padding: '28px 30px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                <h2 className="neon-text-purple" style={{ margin: 0, fontSize: '22px' }}>{team.name}</h2>
-                <span className="badge badge-purple">{team.game}</span>
+            <div style={{ display: 'flex', gap: '20px', alignItems: 'flex-start' }}>
+              {/* Logo section */}
+              <div style={{ position: 'relative', width: '80px', height: '80px', borderRadius: '12px', overflow: 'hidden', border: '2px solid var(--accent-cyan)', background: 'rgba(255,255,255,0.05)', flexShrink: 0 }}>
+                <img 
+                  src={team.logo || `https://api.dicebear.com/7.x/identicon/svg?seed=${team._id}`} 
+                  alt="Team Logo" 
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: uploadingLogo ? 0.5 : 1 }} 
+                />
+                {uploadingLogo && (
+                  <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <span className="spinner" style={{ width: '20px', height: '20px', border: '2px solid rgba(0, 245, 212, 0.3)', borderTopColor: 'var(--accent-cyan)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+                  </div>
+                )}
+                {isLeader && (
+                  <input 
+                    type="file" 
+                    accept="image/png, image/jpeg, image/webp" 
+                    onChange={handleLogoUpload}
+                    disabled={uploadingLogo}
+                    style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
+                    title="Upload new team logo"
+                  />
+                )}
               </div>
+              
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                  <h2 className="neon-text-purple" style={{ margin: 0, fontSize: '22px' }}>{team.name}</h2>
+                  <span className="badge badge-purple">{team.game}</span>
+                </div>
               <p style={{ color: 'var(--text-muted)', margin: '0 0 12px', fontSize: '14px', lineHeight: '1.6' }}>
                 {team.description || 'No description provided.'}
               </p>
@@ -270,6 +318,7 @@ const CasualTeamDetails = () => {
                 <span style={{ color: 'var(--text-muted)' }}>
                   Capacity: <strong style={{ color: 'var(--accent-cyan)' }}>{team.members.length} / {team.maxMembers}</strong>
                 </span>
+              </div>
               </div>
             </div>
 

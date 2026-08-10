@@ -40,7 +40,7 @@ const Profile = () => {
   const [editCountry, setEditCountry] = useState('');
   const [editLanguages, setEditLanguages] = useState('');
   const [editDiscord, setEditDiscord] = useState('');
-  const [editAvatar, setEditAvatar] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState({ message: '', type: 'success' });
@@ -69,8 +69,29 @@ const Profile = () => {
     setEditCountry(user?.country || '');
     setEditLanguages(Array.isArray(user?.languages) ? user.languages.join(', ') : (user?.languages || ''));
     setEditDiscord(user?.discordUsername || '');
-    setEditAvatar(user?.avatar || '');
     setIsEditing(true);
+  };
+
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    setUploadingAvatar(true);
+    try {
+      await api.post('/upload/avatar', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      await refreshUser();
+      showToast('Avatar uploaded successfully!');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to upload avatar', 'error');
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = ''; // Reset input
+    }
   };
 
   const handleSave = async (e) => {
@@ -82,8 +103,7 @@ const Profile = () => {
         bio: editBio,
         country: editCountry,
         languages: langs,
-        discordUsername: editDiscord,
-        avatar: editAvatar,
+        discordUsername: editDiscord
       });
       await refreshUser();
       setIsEditing(false);
@@ -119,13 +139,28 @@ const Profile = () => {
       <div className="glass-panel" style={{ padding: '32px', display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
         {/* Avatar */}
         <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-          <img
-            src={avatarSrc}
-            alt="avatar"
-            style={{ width: '100px', height: '100px', borderRadius: '50%', border: '3px solid var(--accent-cyan)', background: 'rgba(255,255,255,0.1)' }}
-          />
+          <div style={{ position: 'relative', width: '100px', height: '100px', borderRadius: '50%', overflow: 'hidden', border: '3px solid var(--accent-cyan)' }}>
+            <img
+              src={avatarSrc}
+              alt="avatar"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', background: 'rgba(255,255,255,0.1)', opacity: uploadingAvatar ? 0.5 : 1 }}
+            />
+            {uploadingAvatar && (
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span className="spinner" style={{ width: '24px', height: '24px', border: '2px solid rgba(0, 245, 212, 0.3)', borderTopColor: 'var(--accent-cyan)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+              </div>
+            )}
+            <input 
+              type="file" 
+              accept="image/png, image/jpeg, image/webp" 
+              onChange={handleAvatarUpload}
+              disabled={uploadingAvatar}
+              style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
+              title="Click to upload new avatar"
+            />
+          </div>
           <span style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center', maxWidth: '100px', wordBreak: 'break-all' }}>
-            {user?.avatar ? '' : 'No avatar URL set'}
+            Click image to upload
           </span>
         </div>
 
@@ -151,11 +186,6 @@ const Profile = () => {
         ) : (
           <form onSubmit={handleSave} style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <h3 className="neon-text-cyan" style={{ margin: 0 }}>Edit Profile</h3>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Avatar URL</label>
-              <input className="glass-input" value={editAvatar} onChange={e => setEditAvatar(e.target.value)} placeholder="https://..." style={{ width: '100%' }} />
-            </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>

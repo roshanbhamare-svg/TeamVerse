@@ -15,25 +15,7 @@ import {
   viewportOnce,
 } from '../animations';
 
-/* ── Game visual config ───────────────────────────────────────────────── */
-const GAME_CONFIG = {
-  valorant:      { color: '#ff4655', icon: '⚡', gradient: 'linear-gradient(135deg, #1a0a0c 0%, #3d0d15 50%, #1a0a0c 100%)' },
-  league:        { color: '#c89b3c', icon: '⚔️', gradient: 'linear-gradient(135deg, #0a0f1a 0%, #1a2d0a 50%, #0a0f1a 100%)' },
-  lol:           { color: '#c89b3c', icon: '⚔️', gradient: 'linear-gradient(135deg, #0a0f1a 0%, #1a2d0a 50%, #0a0f1a 100%)' },
-  'counter':     { color: '#f0a500', icon: '🔫', gradient: 'linear-gradient(135deg, #0a0f1a 0%, #1a1a0a 50%, #0a0f1a 100%)' },
-  cs:            { color: '#f0a500', icon: '🔫', gradient: 'linear-gradient(135deg, #0a0f1a 0%, #1a1a0a 50%, #0a0f1a 100%)' },
-  apex:          { color: '#cd3333', icon: '🎯', gradient: 'linear-gradient(135deg, #1a0808 0%, #2d0f0f 50%, #1a0808 100%)' },
-  dota:          { color: '#a30000', icon: '🗡️', gradient: 'linear-gradient(135deg, #0a0008 0%, #1a0010 50%, #0a0008 100%)' },
-  default:       { color: '#00e5ff', icon: '🎮', gradient: 'linear-gradient(135deg, #080b12 0%, #0d1527 50%, #080b12 100%)' },
-};
-
-const getGameConfig = (name) => {
-  const lower = (name || '').toLowerCase();
-  for (const [key, val] of Object.entries(GAME_CONFIG)) {
-    if (key !== 'default' && lower.includes(key)) return val;
-  }
-  return GAME_CONFIG.default;
-};
+import { getGameConfig } from '../utils/gameConfig.js';
 
 const Dashboard = () => {
   const { gameProfiles, loading, fetchGameProfiles, createGameProfile, selectActiveProfile } = useGame();
@@ -228,7 +210,15 @@ const Dashboard = () => {
                       opacity: 0.08,
                       filter: 'blur(40px)',
                     }} />
-                    <span style={{ fontSize: '44px', position: 'relative', zIndex: 1 }}>{cfg.icon}</span>
+                    {cfg.logo ? (
+                      <img 
+                        src={cfg.logo} 
+                        alt={profile.gameName}
+                        style={{ position: 'relative', zIndex: 1, width: '90px', height: '90px', objectFit: 'contain', filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.4))' }} 
+                      />
+                    ) : (
+                      <span style={{ fontSize: '44px', position: 'relative', zIndex: 1 }}>{cfg.icon}</span>
+                    )}
 
                     {/* Overlay: game name + visibility badge */}
                     <div style={{
@@ -393,9 +383,16 @@ const Dashboard = () => {
                   <select className="glass-input" value={gameName} onChange={e => setGameName(e.target.value)}>
                     <option value="Valorant">Valorant</option>
                     <option value="League of Legends">League of Legends</option>
-                    <option value="Counter Strike 2">Counter Strike 2</option>
+                    <option value="Counter-Strike 2">Counter-Strike 2</option>
                     <option value="Apex Legends">Apex Legends</option>
                     <option value="Dota 2">Dota 2</option>
+                    <option value="PUBG">PUBG</option>
+                    <option value="Free Fire">Free Fire</option>
+                    <option value="COD">COD</option>
+                    <option value="GTA V">GTA V</option>
+                    <option value="Minecraft">Minecraft</option>
+                    <option value="Elden Ring">Elden Ring</option>
+                    <option value="RDR 2">RDR 2</option>
                   </select>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>

@@ -13,6 +13,14 @@ const teamSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    logo: {
+      type: String,
+      default: null,
+    },
+    logoPublicId: {
+      type: String,
+      default: null,
+    },
     game: {
       type: String,
       required: true,

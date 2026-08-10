@@ -13,6 +13,7 @@ import TeamRoute from "./src/routes/TeamRoute.js";
 import ChatRoute from "./src/routes/ChatRoute.js";
 import CasualTeamRoute from "./src/routes/CasualTeamRoute.js";
 import LFGRoute from "./src/routes/LFGRoute.js";
+import UploadRoute from "./src/routes/UploadRoute.js";
 import { verifyJWT } from "./src/middlewares/verifyJWT.js";
 import { resolveGameContext } from "./src/middlewares/resolveGameContext.js";
 
@@ -32,6 +33,7 @@ app.use("/api/v1/user", UserRoute);
 app.use("/api/v1/profile", ProfileRoute);
 app.use("/api/v1/game-profile", GameProfileRoute);
 app.use("/api/v1/chat", ChatRoute);
+app.use("/api/v1/upload", UploadRoute);
 
 // Workspace-scoped / Game-context-based routes
 // All routes registered below automatically run through verifyJWT and resolveGameContext

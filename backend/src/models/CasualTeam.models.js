@@ -18,6 +18,14 @@ const casualTeamSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    logo: {
+      type: String,
+      default: null,
+    },
+    logoPublicId: {
+      type: String,
+      default: null,
+    },
     visibility: {
       type: String,
       enum: ["Public", "Private"],
