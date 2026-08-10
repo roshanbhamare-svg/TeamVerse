@@ -15,8 +15,11 @@ export const ChatProvider = ({ children }) => {
     if (user) {
       const token = localStorage.getItem('accessToken');
       if (token) {
-        newSocket = io('http://localhost:8000', {
+        const socketUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+        newSocket = io(socketUrl, {
           auth: { token },
+          query: { userId: user._id },
+          transports: ['websocket'],
         });
         setSocket(newSocket);
       }
