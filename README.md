@@ -6,6 +6,10 @@ TeamVerse is a full-stack web application that helps gamers find suitable player
 
 ---
 
+## Live Link : https://team-verse-nine.vercel.app
+
+---
+
 ## ✨ Features
 
 - **User Authentication:** Secure registration and login using JWT-based authentication with access and refresh tokens.
