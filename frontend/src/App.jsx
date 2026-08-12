@@ -22,10 +22,17 @@ import Profile from './pages/Profile';
 
 import './App.css';
 
+const FullPageLoader = ({ text }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
+    <div className="spinner" style={{ width: '40px', height: '40px', borderWidth: '3px', marginBottom: '16px' }}></div>
+    <div style={{ color: 'var(--text-muted)' }}>{text}</div>
+  </div>
+);
+
 // Route guards
 const PublicRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  if (loading) return <div style={{ color: 'var(--text-muted)', padding: '20px' }}>Verifying credentials...</div>;
+  if (loading) return <FullPageLoader text="Verifying credentials..." />;
   if (user) {
     if (!user.profileCompleted) return <Navigate to="/complete-profile" replace />;
     return <Navigate to="/dashboard" replace />;
@@ -35,7 +42,7 @@ const PublicRoute = ({ children }) => {
 
 const PrivateRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  if (loading) return <div style={{ color: 'var(--text-muted)', padding: '20px' }}>Loading TeamVerse...</div>;
+  if (loading) return <FullPageLoader text="Loading TeamVerse..." />;
   if (!user) return <Navigate to="/login" replace />;
   if (!user.profileCompleted) return <Navigate to="/complete-profile" replace />;
   return children;
@@ -43,7 +50,7 @@ const PrivateRoute = ({ children }) => {
 
 const ProfileCompletionRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  if (loading) return <div style={{ color: 'var(--text-muted)', padding: '20px' }}>Checking session...</div>;
+  if (loading) return <FullPageLoader text="Checking session..." />;
   if (!user) return <Navigate to="/login" replace />;
   if (user.profileCompleted) return <Navigate to="/dashboard" replace />;
   return children;
